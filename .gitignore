@@ -1,0 +1,17 @@
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+*.sqlite3*
+.env*
+.DS_Store
+build/
+dist/
+.local/
+.pytest_cache/
+.ruff_cache/
+# Machine-specific skill binding and private rule extensions
+skills/agentguard/scripts/python-path
+src/agentguard/local-patterns.json
+*.pem
+*.key

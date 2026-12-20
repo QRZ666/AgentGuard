@@ -1,0 +1,4 @@
+{"kind": "start", "snapshot": "S1", "seq": 1, "run_id": "demo-changed"}
+{"kind": "validate", "artifact": "report", "status": "pass", "sha256": "ddb293aa960b86e20cfcdbe39b6a9646b55240d2abbbc63fd1a85ef01e47c37c", "seq": 2, "run_id": "demo-changed"}
+{"kind": "publish", "artifact": "report", "sha256": "8b1f5d15dab1b3ae41b4a0cae90eb259f963c21d2129b3294ddd2a478b5c6ab0", "seq": 3, "run_id": "demo-changed"}
+{"kind": "end", "seq": 4, "run_id": "demo-changed"}

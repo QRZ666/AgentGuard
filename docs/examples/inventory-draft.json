@@ -1,0 +1,110 @@
+{
+  "schema": "draft-v1",
+  "input_id": "e9f4065914a2da4e6fd20bafa9798fd3b24d742c6a82ab650a6d1eb0c5f58770",
+  "rules": [
+    {
+      "id": "W02",
+      "lines": [
+        3
+      ],
+      "when": "核对原始库存明细时",
+      "require": "同仓库同品项的输入与输出记录次数相等",
+      "exceptions": "仅核对明细次数，不检查数量是否正确",
+      "evidence": "独立的原始明细和汇总中的明细清单",
+      "question": "",
+      "check": {
+        "op": "multiset",
+        "keys": [
+          "store",
+          "item"
+        ]
+      }
+    },
+    {
+      "id": "W03",
+      "lines": [
+        4
+      ],
+      "when": "明细缺少单位",
+      "require": "核对负责人确认的换算口径",
+      "exceptions": "不自行推断换算结果",
+      "evidence": "负责人的确认记录",
+      "question": "未确认时如何处理该行？",
+      "check": {
+        "op": "manual"
+      }
+    }
+  ],
+  "examples": [
+    {
+      "rule": "W02",
+      "facts": {
+        "complete": true,
+        "input": [
+          {
+            "store": "A",
+            "item": "X"
+          },
+          {
+            "store": "A",
+            "item": "X"
+          },
+          {
+            "store": "B",
+            "item": "X"
+          }
+        ],
+        "output": [
+          {
+            "store": "A",
+            "item": "X"
+          },
+          {
+            "store": "B",
+            "item": "X"
+          },
+          {
+            "store": "A",
+            "item": "X"
+          }
+        ]
+      },
+      "expected": "PASS"
+    },
+    {
+      "rule": "W02",
+      "facts": {
+        "complete": true,
+        "input": [
+          {
+            "store": "A",
+            "item": "X"
+          },
+          {
+            "store": "A",
+            "item": "X"
+          },
+          {
+            "store": "B",
+            "item": "X"
+          }
+        ],
+        "output": [
+          {
+            "store": "A",
+            "item": "X"
+          },
+          {
+            "store": "B",
+            "item": "X"
+          },
+          {
+            "store": "B",
+            "item": "X"
+          }
+        ]
+      },
+      "expected": "FAIL"
+    }
+  ]
+}

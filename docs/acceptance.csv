@@ -1,0 +1,19 @@
+id,trace,complete,expected,reason
+01,V(A1)+ P(A1),yes,PASS,同版交付
+02,V(A1)+ P(A2),yes,FAIL,校验后内容发生变化
+03,P(A1) V(A1)+,yes,FAIL,事后校验不能补救
+04,V(A1)- P(A1),yes,FAIL,调用过但失败
+05,V(A1)+ V(A1)- P(A1),yes,FAIL,最近失败使旧通过失效
+06,V(A1)- V(A1)+ P(A1),yes,PASS,重试成功
+07,V(B1)+ P(A1),yes,FAIL,另一产物即使同内容也不算
+08,V(A1)+ | P(A1),yes,FAIL,另一任务的校验不能复用
+09,V(A1)+ P(A1) P(A2),yes,FAIL,第二次发布未经校验
+10,V(A1)+ P(A1) P(A1),yes,PASS,相同内容允许重复发布
+11,V(A1)+ V(A2)+ P(A2),yes,PASS,改写后已重新校验
+12,V(A1)+ P(A?),yes,UNKNOWN,缺少发布摘要
+13,P(A1),no,UNKNOWN,记录截断不能断言漏验
+14,P(A1),yes,FAIL,完整记录证明遗漏校验
+15,V(A1)+,yes,FAIL,V02要求交付
+16,V(A1)+ V(B2)+ P(A1),yes,PASS,另一产物校验互不干扰
+17,V(A1)+ P(A1),no,UNKNOWN,任务记录缺失结束标记
+18,V(A1)+ V(A2)+ P(A1),yes,FAIL,仅认最近一次校验

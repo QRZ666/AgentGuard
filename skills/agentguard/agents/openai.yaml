@@ -1,0 +1,4 @@
+interface:
+  display_name: "AgentGuard"
+  short_description: "生成并模拟 Skill 语义规则，研判安全风险、交付记录与版本差异"
+  default_prompt: "请用 $agentguard 演示漏掉校验与记录不完整时，遵规判定有什么区别。"
