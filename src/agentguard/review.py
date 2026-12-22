@@ -2,6 +2,7 @@
 
 import argparse
 import datetime
+import hashlib
 import json
 import os
 import sqlite3
@@ -65,6 +66,7 @@ def add_arguments(parser):
             "diff",
             "scan",
             "verify",
+            "trace",
             "extract",
             "rules",
             "policy",
@@ -72,7 +74,8 @@ def add_arguments(parser):
     )
     parser.add_argument("name", nargs="?")
     parser.add_argument("--draft", choices=["-"], help="从标准输入校验规则草案")
-    parser.add_argument("--input-id", help="选取正文时绑定入口版本")
+    parser.add_argument("--input-id", help="绑定入口或客户端导出版本")
+    parser.add_argument("--turn", help="选择客户端导出中的任务")
     parser.add_argument("--facts", type=Path, help="核对明确指定的脱敏记录")
     parser.add_argument("--lines", help="用户指定的规范正文行号")
     parser.add_argument("--demo", action="store_true")
@@ -189,9 +192,27 @@ def query(db, a):
     return result
 
 
-def run(a, base):
+def execute(a, base):
     if a.facts and (a.action != "policy" or a.demo):
         raise ValueError("只有非演示 policy 支持 --facts")
+    if a.action == "trace":
+        from .adapters.codex import inspect_export
+
+        if (
+            not a.name
+            or a.demo
+            or a.text
+            or any(x is not None for x in (a.left, a.right, a.draft, a.lines))
+            or a.offset < 0
+            or not 1 <= a.limit <= 100
+        ):
+            raise ValueError("trace 仅支持文件路径、任务选择和分页参数")
+        result = inspect_export(a.name, turn=a.turn, input_id=a.input_id)
+        if a.offset and not a.input_id:
+            raise ValueError("翻页必须附上原导出的 --input-id")
+        return page_items(result, a)
+    if a.turn is not None:
+        raise ValueError("只有 trace 支持 --turn")
     if a.action == "rules":
         from .rules import context, load_draft, validate
 
@@ -207,8 +228,7 @@ def run(a, base):
             result = context(a.name, a.lines, a.text)
             if (a.text or a.input_id is not None) and a.input_id != result["input_id"]:
                 raise ValueError("读取正文必须使用与当前版本匹配的 --input-id")
-        print(json.dumps(result, ensure_ascii=False))
-        return
+        return result
     if a.lines is not None or a.draft or a.input_id is not None:
         raise ValueError("只有 rules 支持 --lines 和 --draft")
     if a.action == "policy":
@@ -240,18 +260,14 @@ def run(a, base):
                     for item in result["items"]:
                         item.pop("missing", None)
                         item.pop("extra", None)
-        print(json.dumps(result, ensure_ascii=False))
-        return
+        return result
     if a.action == "verify":
         from .verifier import load
 
         if a.left or a.right or a.text or a.offset < 0 or not 1 <= a.limit <= 100:
             raise ValueError("verify 参数无效")
         result = load(a.name, demo=a.demo)
-        result["items"] = result["items"][a.offset : a.offset + a.limit]
-        result["more"] = a.offset + a.limit < result["count"]
-        print(json.dumps(result, ensure_ascii=False))
-        return
+        return page_items(result, a)
     if a.action in ("scan", "extract"):
         from .requirements import extract
         from .scanner import scan
@@ -267,17 +283,34 @@ def run(a, base):
         ):
             raise ValueError(f"{a.action} 需要目标目录，仅支持 --limit 和 --offset")
         result = scan(a.name) if a.action == "scan" else extract(a.name)
-        result["items"] = result["items"][a.offset : a.offset + a.limit]
-        result["more"] = a.offset + a.limit < result["count"]
-        print(json.dumps(result, ensure_ascii=False))
-        return
+        return page_items(result, a)
     with closing(demo_db() if a.demo else open_existing(base)) as db:
         db.row_factory = sqlite3.Row
         db.execute("PRAGMA query_only=ON")
         db.execute("PRAGMA trusted_schema=OFF")
         db.execute("BEGIN")
-        result = query(db, a)
-    print(json.dumps(result, ensure_ascii=False))
+        return query(db, a)
+
+
+def page_items(result, a):
+    result["items"] = result["items"][a.offset : a.offset + a.limit]
+    result["more"] = a.offset + a.limit < result["count"]
+    return result
+
+
+def run(a, base):
+    print(json.dumps(execute(a, base), ensure_ascii=False))
+
+
+def envelope(request_id, argv, result):
+    raw = json.dumps(
+        [request_id, argv, result], sort_keys=True, separators=(",", ":")
+    ).encode()
+    return {
+        "request_id": request_id,
+        "report_id": hashlib.sha256(raw).hexdigest(),
+        "result": result,
+    }
 
 
 def main():
@@ -290,7 +323,10 @@ def main():
         )
     )
     try:
-        run(a, base.expanduser())
+        result = execute(a, base.expanduser())
+        if request_id := os.getenv("AGENTGUARD_REQUEST_ID"):
+            result = envelope(request_id, sys.argv[1:], result)
+        print(json.dumps(result, ensure_ascii=False))
     except (ValueError, OSError, sqlite3.Error, OverflowError) as exc:
         print(json.dumps({"error": str(exc)}, ensure_ascii=False), file=sys.stderr)
         return 1

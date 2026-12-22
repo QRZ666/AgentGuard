@@ -74,6 +74,14 @@ def parser():
     scan_mode = scan.add_mutually_exclusive_group()
     scan_mode.add_argument("--json", action="store_true")
     scan_mode.add_argument("--verbose", action="store_true", help="显示全部静态证据")
+    trace = sub.add_parser(
+        "trace", help="只读核对用户选定的 Codex 事件 JSONL", allow_abbrev=False
+    )
+    trace.add_argument("path", type=Path)
+    trace.add_argument("--turn", help="选择一项任务，例如 T2")
+    trace.add_argument("--input-id", help="首次查询返回的文件摘要")
+    trace.add_argument("--out", type=Path, help="在新目录保存脱敏报告")
+    trace.add_argument("--json", action="store_true")
     verify = sub.add_parser(
         "verify", help="离线回放交付校验与回执事件", allow_abbrev=False
     )
@@ -345,6 +353,10 @@ def main():
                 else "\n".join(safe(line) for line in report(result, a.text))
             )
             return 0
+        if a.op == "trace":
+            from .adapters.report import cli
+
+            return cli(a)
         if a.op == "verify":
             from .verifier import cli
 

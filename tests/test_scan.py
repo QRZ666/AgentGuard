@@ -123,7 +123,9 @@ with open(variable, 'r+') as f:
         self.assertIn(
             ("READ", "Path.read_text"), [(r["rule"], r["api"]) for r in findings]
         )
-        self.assertIn(("PROC", "os.execv"), [(r["rule"], r["api"]) for r in findings])
+        self.assertIn(
+            ("PROC", "subprocess.run"), [(r["rule"], r["api"]) for r in findings]
+        )
 
     def test_summary_retains_evidence(self):
         self.doc.write_text(

@@ -15,3 +15,7 @@ skills/agentguard/scripts/python-path
 src/agentguard/local-patterns.json
 *.pem
 *.key
+# Local runtime exports may contain private commands and output
+*.jsonl
+!docs/examples/delivery.jsonl
+!docs/examples/codex.jsonl

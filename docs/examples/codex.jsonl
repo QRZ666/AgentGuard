@@ -1,0 +1,8 @@
+{"type":"thread.started","thread_id":"inventory-demo"}
+{"type":"turn.started"}
+{"type":"item.started","item":{"id":"cmd1","type":"command_execution","command":"inventory-check","status":"in_progress"}}
+{"type":"item.completed","item":{"id":"cmd1","type":"command_execution","command":"inventory-check","status":"failed","exit_code":1,"aggregated_output":"synthetic failure"}}
+{"type":"item.started","item":{"id":"cmd2","type":"command_execution","command":"inventory-check","status":"in_progress"}}
+{"type":"item.completed","item":{"id":"cmd2","type":"command_execution","command":"inventory-check","status":"completed","exit_code":0,"aggregated_output":"synthetic success"}}
+{"type":"item.completed","item":{"id":"msg","type":"agent_message","text":"库存已校验并发送。"}}
+{"type":"turn.completed","usage":{}}
