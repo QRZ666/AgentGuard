@@ -15,6 +15,10 @@ CREATE TABLE IF NOT EXISTS objects(
  project TEXT, hash TEXT, data BLOB, PRIMARY KEY(project,hash));
 CREATE TABLE IF NOT EXISTS batches(
  id INTEGER PRIMARY KEY, project TEXT, start INTEGER, end INTEGER, changed REAL, closed REAL, summary TEXT);
+CREATE TABLE IF NOT EXISTS policy_revisions(
+ project TEXT NOT NULL, revision INTEGER NOT NULL, stamp REAL NOT NULL,
+ version INTEGER, payload TEXT NOT NULL, policy_id TEXT NOT NULL,
+ PRIMARY KEY(project,revision));
 CREATE TABLE IF NOT EXISTS pins(project TEXT, version INTEGER, time REAL);
 CREATE TABLE IF NOT EXISTS gaps(project TEXT, since REAL, until REAL, reason TEXT);
 CREATE TABLE IF NOT EXISTS service(id INTEGER PRIMARY KEY,stop INTEGER, pid INTEGER);
@@ -70,6 +74,8 @@ def prune(db, p, now):
     rows = db.execute(
         """SELECT id,time FROM versions WHERE project=? AND manifest IS NOT NULL AND id<>?
     AND id NOT IN (SELECT version FROM pins WHERE project=?)
+    AND NOT EXISTS(SELECT 1 FROM policy_revisions r
+        WHERE r.project=versions.project AND r.version=versions.id)
     AND NOT EXISTS(SELECT 1 FROM batches WHERE project=? AND closed IS NULL
     AND versions.id BETWEEN start AND end) ORDER BY id""",
         (name, p["head"], name, name),

@@ -67,11 +67,13 @@ def add_arguments(parser):
             "verify",
             "extract",
             "rules",
+            "policy",
         ],
     )
     parser.add_argument("name", nargs="?")
     parser.add_argument("--draft", choices=["-"], help="从标准输入校验规则草案")
     parser.add_argument("--input-id", help="选取正文时绑定入口版本")
+    parser.add_argument("--facts", type=Path, help="核对明确指定的脱敏记录")
     parser.add_argument("--lines", help="用户指定的规范正文行号")
     parser.add_argument("--demo", action="store_true")
     parser.add_argument("--limit", type=int, default=20)
@@ -188,6 +190,8 @@ def query(db, a):
 
 
 def run(a, base):
+    if a.facts and (a.action != "policy" or a.demo):
+        raise ValueError("只有非演示 policy 支持 --facts")
     if a.action == "rules":
         from .rules import context, load_draft, validate
 
@@ -207,6 +211,37 @@ def run(a, base):
         return
     if a.lines is not None or a.draft or a.input_id is not None:
         raise ValueError("只有 rules 支持 --lines 和 --draft")
+    if a.action == "policy":
+        from .policy import inspect
+        from .policy.evidence import check_file, demo_run
+
+        if (
+            a.left is not None
+            or a.right is not None
+            or a.text
+            or a.offset
+            or a.limit != 20
+            or bool(a.name) == a.demo
+        ):
+            raise ValueError("policy 仅支持项目名或 --demo")
+        if a.demo:
+            result = demo_run()
+        else:
+            with closing(open_existing(base)) as db:
+                db.row_factory = sqlite3.Row
+                db.execute("PRAGMA query_only=ON")
+                db.execute("PRAGMA trusted_schema=OFF")
+                db.execute("BEGIN")
+                state, result = inspect(db, a.name)
+                if a.facts:
+                    result = check_file(state, result, a.facts)
+                    # Keep raw object and run identifiers in the local CLI.
+                    result.pop("run_id", None)
+                    for item in result["items"]:
+                        item.pop("missing", None)
+                        item.pop("extra", None)
+        print(json.dumps(result, ensure_ascii=False))
+        return
     if a.action == "verify":
         from .verifier import load
 

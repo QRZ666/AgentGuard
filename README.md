@@ -23,6 +23,16 @@ agentguard rules docs/examples/inventory --draft docs/examples/inventory-draft.j
 
 [开发进度](docs/ROADMAP.md)　[需求](docs/PRD.md)　[架构](docs/Architecture.md)　[首轮验证记录](docs/M1-check.md)
 
+## 改版后还能发现漏验吗？
+
+```bash
+agentguard policy demo
+```
+
+库存演示先插入注释，再删除“交付前校验”。原规则仍能发现跳步，还会指出总行数相同的结果中少了 A、多了 B。演示使用虚构数据，不修改你的任何项目。
+
+通过 [规则审批与版本核对](docs/policy.md) 了解如何选择草案中的规则、在终端确认、导入脱敏记录和回查历史版本。
+
 ## 用 AI 生成语义规则
 
 > $agentguard 根据我提供的业务规范生成可追溯的规则草案，模拟正反例，指出歧义和未覆盖范围。

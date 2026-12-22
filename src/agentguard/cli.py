@@ -48,6 +48,9 @@ def parser():
         ),
     )
     sub = cmd.add_subparsers(dest="op", required=True)
+    from .policy.cli import arguments
+
+    arguments(sub)
     rules = sub.add_parser(
         "rules", help="选取规范或校验并模拟 AI 规则草案", allow_abbrev=False
     )
@@ -324,6 +327,10 @@ def main():
             a.root = a.root.resolve(strict=True)
             if overlap(a.root, a.data_dir):
                 raise ValueError("项目与存储区不可重叠")
+        if a.op == "policy":
+            from .policy.cli import cli
+
+            return cli(a, safe)
         if a.op == "rules":
             from .rules import cli
 

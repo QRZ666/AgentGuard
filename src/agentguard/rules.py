@@ -37,19 +37,25 @@ def unique(pairs):
 
 
 def load_draft(path):
+    return load_json(path, "草案")
+
+
+def load_json(path, label):
     if path == "-":
         data = sys.stdin.buffer.read(LIMIT + 1)
     else:
         with os.fdopen(
             os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb"
         ) as f:
-            require(stat.S_ISREG(os.fstat(f.fileno()).st_mode), "草案必须为普通文件")
+            require(
+                stat.S_ISREG(os.fstat(f.fileno()).st_mode), f"{label}必须为普通文件"
+            )
             data = f.read(LIMIT + 1)
-    require(len(data) <= LIMIT, "规则草案超过 512 KiB")
+    require(len(data) <= LIMIT, f"{label}超过 512 KiB")
     try:
         return json.loads(data.decode("utf-8"), object_pairs_hook=unique)
     except (RecursionError, UnicodeError, json.JSONDecodeError):
-        raise ValueError("草案需要有效的 UTF-8 JSON") from None
+        raise ValueError(f"{label}需要有效的 UTF-8 JSON") from None
 
 
 def lines_ok(nums, source):
@@ -135,7 +141,7 @@ def validate_check(c, source):
         raise ValueError("未知检查类型，仅支持 manual、multiset、rate、before")
 
 
-def multiset(c, f):
+def multiset(c, f, *, differences=None):
     keys = c["keys"]
     require(set(f) <= {"input", "output"}, "对账样例只接受 input 和 output")
     groups = []
@@ -160,6 +166,12 @@ def multiset(c, f):
     if not a:
         return "UNKNOWN", "输入清单为空，需确认业务口径"
     if a != b:
+        if differences is not None:
+            for label, delta in (("missing", a - b), ("extra", b - a)):
+                differences[label] = [
+                    {"key": dict(zip(keys, key, strict=True)), "count": n}
+                    for key, n in sorted(delta.items())
+                ]
         return "FAIL", f"缺少 {(a - b).total()} 行，多出 {(b - a).total()} 行"
     return "PASS", "标识组合及出现次数一致"
 
@@ -234,24 +246,28 @@ def before(c, f):
     return "PASS", f"{triggers} 次触发前均有同一对象的成功前置步骤"
 
 
-def simulate(c, f):
+def simulate(c, f, *, differences=None):
     require(
         type(f) is dict and type(f.get("complete", False)) is bool,
-        "模拟事实必须是对象，complete 必须为布尔值",
+        "事实必须是对象，complete 必须为布尔值",
     )
     if c["op"] == "manual":
         require(not f, "人工检查没有模拟参数")
         return "UNKNOWN", "需人工复核"
     if not f.get("complete"):
-        require(set(f) <= {"complete"}, "不完整模拟请仅提供 complete=false")
-        return "UNKNOWN", "未声明样例完整"
-    return {"multiset": multiset, "rate": rate, "before": before}[c["op"]](
-        c, {k: v for k, v in f.items() if k != "complete"}
-    )
+        require(set(f) <= {"complete"}, "记录不完整时请仅提供 complete=false")
+        return "UNKNOWN", "采集范围未确认完整"
+    facts = {k: v for k, v in f.items() if k != "complete"}
+    if c["op"] == "multiset":
+        return multiset(c, facts, differences=differences)
+    return {"rate": rate, "before": before}[c["op"]](c, facts)
 
 
 def validate(root, draft):
-    data = read_entry(root)
+    return validate_bytes(read_entry(root), draft)
+
+
+def validate_bytes(data, draft):
     sha = hashlib.sha256(data).hexdigest()
     source = {
         n: s for n, _, _, s in active_lines(data.decode("utf-8-sig").splitlines())
